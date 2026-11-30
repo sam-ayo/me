@@ -17,7 +17,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  IMAGE: ghcr.io/sam-ayo/me
+  IMAGE: ghcr.io/sam-ayo/me-web
 
 jobs:
   build:
@@ -135,7 +135,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           IMAGE_TAG: ${{ github.sha }}
-          VERSIONS: /users/${{ github.repository_owner }}/packages/container/me/versions
+          VERSIONS: /users/${{ github.repository_owner }}/packages/container/me-web/versions
         run: |
           gh api --paginate "$VERSIONS" \
             --jq '.[] | select(.metadata.container.tags | index(env.IMAGE_TAG) | not) | .id' |

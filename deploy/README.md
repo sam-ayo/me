@@ -4,7 +4,7 @@ The site runs as a Docker container on the Oracle Cloud VM of the mail app (`sam
 
 - `../Dockerfile`: builds the standalone Next.js server.
 - `compose.yaml`: runs the container from `/opt/me` on the VM. It connects the container to the `mail_default` network with the name `me`.
-- `../.github/workflows/deploy.yml`: builds the ARM image on GitHub, pushes it to `ghcr.io/sam-ayo/me`, and starts it on the VM.
+- `../.github/workflows/deploy.yml`: builds the ARM image on GitHub, pushes it to `ghcr.io/sam-ayo/me-web`, and starts it on the VM.
 - `deploy.sh`: builds the ARM image on this computer, sends it to the VM, and starts it. Use it only when GitHub Actions is not available.
 
 ## Deploy a change
@@ -24,7 +24,7 @@ The workflow needs these settings in the repository:
 
 The workflow writes the Redis tokens to `/opt/me/app.env` on the VM.
 
-The `ghcr.io/sam-ayo/me` package is public. Thus the workflow stops when the image has a `.env` file, and after a deploy it deletes each image version except the one that runs. To roll back, run the workflow on an older commit.
+The `ghcr.io/sam-ayo/me-web` package is public. Thus the workflow stops when the image has a `.env` file, and after a deploy it deletes each image version except the one that runs. To roll back, run the workflow on an older commit.
 
 ## Deploy by hand
 
