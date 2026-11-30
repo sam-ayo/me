@@ -4,11 +4,29 @@ The site runs as a Docker container on the Oracle Cloud VM of the mail app (`sam
 
 - `../Dockerfile`: builds the standalone Next.js server.
 - `compose.yaml`: runs the container from `/opt/me` on the VM. It connects the container to the `mail_default` network with the name `me`.
-- `deploy.sh`: builds the ARM image on this computer, sends it to the VM, and starts it.
+- `../.github/workflows/deploy.yml`: builds the ARM image on GitHub, pushes it to `ghcr.io/sam-ayo/me`, and starts it on the VM.
+- `deploy.sh`: builds the ARM image on this computer, sends it to the VM, and starts it. Use it only when GitHub Actions is not available.
 
 ## Deploy a change
 
-A push to `main` does not deploy. Run the script from the repository root on an ARM computer with Docker:
+Push to `main`. The Deploy workflow builds the image and starts it on the VM. To deploy again without a new commit, run the workflow by hand (Actions › Deploy › Run workflow).
+
+The workflow needs these settings in the repository:
+
+| Name | Kind | Value |
+| --- | --- | --- |
+| `UPSTASH_REDIS_REST_URL` | secret | The Redis URL. The build and the site use it. |
+| `UPSTASH_REDIS_REST_TOKEN` | secret | The Redis token. The build and the site use it. |
+| `NEXT_PUBLIC_BASE_URL` | variable | `https://www.samayo.me` |
+| `DEPLOY_HOST` | variable | The IP address of the VM. Without it, the workflow skips the deploy. |
+| `DEPLOY_SSH_KEY` | secret | The private SSH key for the `ubuntu` user on the VM. |
+| `DEPLOY_KNOWN_HOSTS` | secret | The `known_hosts` lines of the VM. |
+
+The workflow writes the Redis tokens to `/opt/me/app.env` on the VM.
+
+## Deploy by hand
+
+Run the script from the repository root on an ARM computer with Docker:
 
 ```sh
 deploy/deploy.sh
