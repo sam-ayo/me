@@ -7,8 +7,10 @@ RUN pnpm install --frozen-lockfile
 COPY . .
 ENV NEXT_TELEMETRY_DISABLED=1
 # The build reads the post views from Redis. The secret file gives the
-# environment for the build only, so the image does not keep the tokens.
-RUN --mount=type=secret,id=env,target=/app/.env.production pnpm build
+# environment for the build only. The standalone output copies .env files,
+# so the same step deletes that copy. Then no layer keeps the tokens.
+RUN --mount=type=secret,id=env,target=/app/.env.production \
+    pnpm build && rm -f .next/standalone/.env*
 # pdfkit loads its standard fonts with a computed path, so the file trace of
 # Next.js does not find them. The resume route needs them to render the PDF.
 RUN for d in node_modules/.pnpm/pdfkit@*; do \

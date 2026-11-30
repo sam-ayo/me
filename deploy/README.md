@@ -24,6 +24,8 @@ The workflow needs these settings in the repository:
 
 The workflow writes the Redis tokens to `/opt/me/app.env` on the VM.
 
+The `ghcr.io/sam-ayo/me` package is public. Thus the workflow stops when the image has a `.env` file, and after a deploy it deletes each image version except the one that runs. To roll back, run the workflow on an older commit.
+
 ## Deploy by hand
 
 Run the script from the repository root on an ARM computer with Docker:

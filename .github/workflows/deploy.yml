@@ -45,15 +45,33 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
+      # The package is public. First build the image locally and check that
+      # it has no .env file, because that file has the Redis token.
+      - uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
+        with:
+          context: .
+          platforms: linux/arm64
+          load: true
+          provenance: false
+          secret-files: env=${{ runner.temp }}/build.env
+          tags: ${{ env.IMAGE }}:${{ github.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Check that the image has no .env file
+        run: |
+          found=$(docker run --rm --user root --entrypoint find "$IMAGE:$GITHUB_SHA" / -xdev -name '.env*' -not -path '/proc/*')
+          [ -z "$found" ] || { echo "::error::The image has $found"; exit 1; }
+      # Provenance is off, so each push is one manifest with one tag set. Then
+      # the deploy can delete each old version without broken child manifests.
       - uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
         with:
           context: .
           platforms: linux/arm64
           push: true
+          provenance: false
           secret-files: env=${{ runner.temp }}/build.env
           tags: ${{ env.IMAGE }}:${{ github.sha }},${{ env.IMAGE }}:latest
           cache-from: type=gha
-          cache-to: type=gha,mode=max
 
   deploy:
     if: github.ref == 'refs/heads/main' && vars.DEPLOY_HOST != ''
@@ -61,7 +79,7 @@ jobs:
     runs-on: ubuntu-24.04
     permissions:
       contents: read
-      packages: read
+      packages: write
     env:
       HOST: ubuntu@${{ vars.DEPLOY_HOST }}
     steps:
@@ -111,3 +129,17 @@ jobs:
             done
             echo 'web: healthy'
             docker image prune -f > /dev/null"
+      - name: Delete the old images from the registry
+        # The package is public. Keep only the image that runs now.
+        # To roll back, run this workflow on an older commit.
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          IMAGE_TAG: ${{ github.sha }}
+          VERSIONS: /users/${{ github.repository_owner }}/packages/container/me/versions
+        run: |
+          gh api --paginate "$VERSIONS" \
+            --jq '.[] | select(.metadata.container.tags | index(env.IMAGE_TAG) | not) | .id' |
+          while read -r id; do
+            echo "Delete version $id"
+            gh api -X DELETE "$VERSIONS/$id"
+          done
