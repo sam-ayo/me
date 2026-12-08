@@ -5,9 +5,6 @@ import { IBM_Plex_Mono } from 'next/font/google';
 import { Footer } from '@/components/ui/footer';
 import { Providers } from '@/components/ui/providers';
 import { ScrollRestoration } from '@/components/ui/scroll-restoration';
-import { MobileTabProvider } from '@/components/mobile-tab-context';
-import { MobileTabContent } from '@/components/mobile-tab-content';
-import { MobileTabLayout } from '@/components/mobile-tab-layout';
 
 export const metadata: Metadata = {
   title: 'Samuel | Adeoye',
@@ -43,34 +40,29 @@ export default function RootLayout({
     >
       <body className={`antialiased`}>
         <Providers>
-          <MobileTabProvider>
-            <ScrollRestoration />
-            <div className="min-h-screen flex flex-col font-menlo leading-loose">
-              <div className="sticky top-0 z-[9999] bg-background">
-                <div className="page-column">
-                  <div className="page-text">
-                    <Nav />
-                  </div>
-                </div>
-              </div>
-
-              {/* The tab routes share one tab strip. Other routes render as
-                  normal pages. */}
-              <MobileTabLayout
-                tabContent={<MobileTabContent />}
-                pageContent={children}
-              />
-            </div>
-            {/* No entry fade here. The footer covers the content below it, so a
-                fade shows that content and then hides it again. */}
-            <div className="fixed bottom-0 left-0 right-0 z-[9999] bg-background">
+          <ScrollRestoration />
+          <div className="min-h-screen flex flex-col font-menlo leading-loose">
+            <div className="chrome chrome-top sticky top-0 z-[9999]">
               <div className="page-column">
                 <div className="page-text">
-                  <Footer className="font-menlo text-secondary py-4" />
+                  <Nav />
                 </div>
               </div>
             </div>
-          </MobileTabProvider>
+
+            <main className="page-column flex-grow overflow-x-clip pb-14">
+              <div className="page-text">{children}</div>
+            </main>
+          </div>
+          {/* No entry fade here. The footer covers the content below it, so a
+              fade shows that content and then hides it again. */}
+          <div className="chrome chrome-bottom fixed bottom-0 left-0 right-0 z-[9999]">
+            <div className="page-column">
+              <div className="page-text">
+                <Footer className="font-menlo text-secondary py-4" />
+              </div>
+            </div>
+          </div>
         </Providers>
       </body>
     </html>

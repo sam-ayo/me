@@ -10,7 +10,7 @@ const Footer = ({ className }: { className?: string }) => {
           target="_blank"
           href="https://github.com/sam-ayo/me"
           rel="noopener noreferrer"
-          className="hover:underline"
+          className="transition-opacity duration-150 ease-out hover:underline active:opacity-50 active:duration-0"
         >
           Source
         </a>

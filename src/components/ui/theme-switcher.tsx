@@ -101,7 +101,7 @@ const ThemeSwitcher = ({ className }: { className?: string }) => {
       type="button"
       onClick={onClick}
       aria-label={`Color mode: ${current}. Change to ${next}.`}
-      className={`hover:underline ${className ?? ''}`}
+      className={`transition-opacity duration-150 ease-out hover:underline active:opacity-50 active:duration-0 ${className ?? ''}`}
     >
       [theme: <span className={mounted ? '' : 'invisible'}>{current}</span>]
     </button>

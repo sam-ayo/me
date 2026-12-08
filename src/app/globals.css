@@ -158,6 +158,133 @@ body {
   }
 }
 
+/* The nav sets `--nav-height` to its real height. Until its script runs, the
+   values here are its height on a phone and on a wider window, so an anchor
+   in the first page load (such as `/#projects`) stops below the nav. */
+@layer components {
+  :root {
+    --nav-height: 112px;
+  }
+  @media (min-width: 768px) {
+    :root {
+      --nav-height: 86px;
+    }
+  }
+  .scroll-mt-nav {
+    scroll-margin-top: var(--nav-height);
+  }
+}
+
+/* The nav and the footer are a translucent material over the page, so the
+   content shows, blurred, as it scrolls under them. Where the material meets
+   the content, a short fade replaces a hard edge: the blur and the tint both
+   thin out to nothing over `--chrome-edge`. With reduced transparency or more
+   contrast, the bars are solid, and more contrast adds a border. */
+@layer components {
+  .chrome {
+    --chrome-edge: 16px;
+    /* Dense enough that dark screenshots under the bar stay a hint, so the
+       nav and footer text keep their contrast. */
+    --chrome-tint: hsl(var(--background) / 0.85);
+    background: var(--chrome-tint);
+    -webkit-backdrop-filter: blur(20px) saturate(180%);
+    backdrop-filter: blur(20px) saturate(180%);
+  }
+  .chrome::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    height: var(--chrome-edge);
+    pointer-events: none;
+    -webkit-backdrop-filter: blur(8px);
+    backdrop-filter: blur(8px);
+  }
+  /* At the top of the page nothing is under the nav, so its edge is off and
+     fades in over the first `--chrome-edge` of scroll. Browsers without
+     scroll-driven animations keep it off. */
+  .chrome-top::after {
+    top: 100%;
+    background: linear-gradient(var(--chrome-tint), transparent);
+    -webkit-mask-image: linear-gradient(black, transparent);
+    mask-image: linear-gradient(black, transparent);
+    opacity: 0;
+  }
+  @supports (animation-timeline: scroll()) {
+    .chrome-top::after {
+      animation: chrome-edge linear both;
+      animation-timeline: scroll(root);
+      animation-range: 0 var(--chrome-edge);
+    }
+  }
+  @keyframes chrome-edge {
+    to {
+      opacity: 1;
+    }
+  }
+  .chrome-bottom::after {
+    bottom: 100%;
+    background: linear-gradient(transparent, var(--chrome-tint));
+    -webkit-mask-image: linear-gradient(transparent, black);
+    mask-image: linear-gradient(transparent, black);
+  }
+  @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+    .chrome {
+      background: hsl(var(--background));
+      -webkit-backdrop-filter: none;
+      backdrop-filter: none;
+    }
+    .chrome::after {
+      display: none;
+    }
+  }
+  @media (prefers-contrast: more) {
+    .chrome-top {
+      border-bottom-width: 1px;
+    }
+    .chrome-bottom {
+      border-top-width: 1px;
+    }
+  }
+}
+
+/* The home page shows only the active section (`data-active`, set by
+   use-active-section.ts). Before the script runs, only the first section
+   shows. Without scripts the sections always show.
+
+   A hidden section waits 8px toward its place on the page: below the active
+   section if it comes after it, above if it comes before. So on a scroll
+   down the next section rises into place as the old one rises away, and a
+   scroll up is the mirror. Transitions, not keyframes, so a quick change of
+   direction turns back from where the section is. The old section leaves
+   quickly; the new one waits until the old one is mostly gone, then comes in
+   on the softer drawer curve, so it neither pops in nor drags. With reduced
+   motion the sections only fade. */
+@layer components {
+  .home-section {
+    transition:
+      opacity 300ms theme('transitionTimingFunction.drawer') 60ms,
+      transform 300ms theme('transitionTimingFunction.drawer') 60ms;
+  }
+  @media (scripting: enabled) {
+    html:not([data-sections]) .home-section + .home-section,
+    html[data-sections] .home-section:not([data-active]) {
+      opacity: 0;
+      transition:
+        opacity 200ms theme('transitionTimingFunction.out'),
+        transform 200ms theme('transitionTimingFunction.out');
+    }
+    @media (prefers-reduced-motion: no-preference) {
+      html[data-sections] .home-section[data-active] ~ .home-section {
+        transform: translateY(8px);
+      }
+      html[data-sections] .home-section:has(~ .home-section[data-active]) {
+        transform: translateY(-8px);
+      }
+    }
+  }
+}
+
 /* The resume preview dialog. A closed dialog keeps its box (see
    resume-pdf-dialog.tsx), so a plain transition animates the open. The close
    has no transition, so it is instant. */

@@ -102,7 +102,7 @@ export default function ScreenshotGallery({
             onClick={() => open(i)}
             title={`Preview: ${item.alt}`}
             // `relative` lifts the thumbnail above the row link of the card.
-            className="relative overflow-hidden rounded-md border"
+            className="relative overflow-hidden rounded-md border transition-transform duration-150 ease-out active:scale-[0.97]"
           >
             <Image
               src={item.src}

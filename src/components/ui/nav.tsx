@@ -1,6 +1,5 @@
 'use client';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
 import { useEffect, useRef, useState, useCallback } from 'react';
 import {
   animate,
@@ -11,13 +10,9 @@ import {
   useReducedMotion,
   useTransform,
   type AnimationPlaybackControls,
-  type MotionValue,
 } from 'motion/react';
-import {
-  useMobileTab,
-  SPRING,
-  TabName,
-} from '@/components/mobile-tab-context';
+import { SECTIONS, type SectionId } from '@/lib/sections';
+import { useActiveSection } from '@/hooks/use-active-section';
 
 const NavItem = ({
   text,
@@ -44,11 +39,15 @@ const NavItem = ({
       href={href ? href : `/${text}`}
       {...(isExternal ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
       className="relative px-3 py-2 -mx-3 -my-2 md:p-0 md:m-0"
+      // Only the weight shows the active link, so a screen reader gets it here.
+      aria-current={isActive ? 'location' : undefined}
       onClick={onClick}
     >
       <p
         ref={textRef}
-        className={`text-sm md:text-base cursor-pointer transition-opacity hover:opacity-75 font-plex-mono ${
+        // The press dims the text at once. Opacity, not scale, so the bar
+        // under the link measures the text at its real size.
+        className={`text-sm md:text-base cursor-pointer transition-opacity duration-150 ease-out hover:opacity-75 active:opacity-50 active:duration-0 font-plex-mono ${
           isActive ? 'font-bold' : ''
         }`}
       >
@@ -61,9 +60,15 @@ const NavItem = ({
 
 type Edges = { left: number; right: number };
 
-// A click moves the bar with no finger to follow, so it can move faster than
-// the strip does after a swipe.
-const CLICK_SPRING = { ...SPRING, visualDuration: 0.2 };
+/* A critically damped spring has no bounce, so the bar stops on the item. The
+   rest values are small because the position unit is one item. */
+const SPRING = {
+  type: 'spring',
+  visualDuration: 0.2,
+  bounce: 0,
+  restDelta: 0.001,
+  restSpeed: 0.01,
+} as const;
 
 // The clip of the underline from the edges of the item that it shows under.
 const clipOf = ({ left, right }: Edges) => `inset(0 ${right}px 0 ${left}px)`;
@@ -76,42 +81,38 @@ const NavUnderline = ({
   containerRef,
   itemEls,
   activeIndex,
-  position,
 }: {
   containerRef: React.RefObject<HTMLDivElement | null>;
   itemEls: (HTMLElement | null)[];
   activeIndex: number;
-  // The tab strip offset. Without it, the bar moves only on a tab change.
-  position?: MotionValue<number>;
 }) => {
   const [edges, setEdges] = useState<Edges[] | null>(null);
   const reducedMotion = useReducedMotion();
 
-  /* Without a tab strip, the bar moves with a spring. An ease-out curve
-     starts at full speed, so the bar jumped about 40% of the distance in the
-     first frame. The spring starts at rest. */
-  const ownPosition = useMotionValue(-activeIndex);
+  /* The bar moves with a spring. An ease-out curve starts at full speed, so
+     the bar jumped about 40% of the distance in the first frame. The spring
+     starts at rest. */
+  const position = useMotionValue(-activeIndex);
   const controls = useRef<AnimationPlaybackControls | null>(null);
   useEffect(() => () => controls.current?.stop(), []);
   useEffect(() => {
-    if (position) return;
     if (reducedMotion) {
       controls.current?.stop();
-      ownPosition.jump(-activeIndex);
+      position.jump(-activeIndex);
       return;
     }
-    /* A click renders the new tab, and that work can delay the next frame.
+    /* A click renders new content, and that work can delay the next frame.
        A spring that starts in the click counts that delay, so the bar jumped
        about a third of the distance in its first frame (more in Brave). The
        spring starts in the next frame, and the bar moves from there. Until
        then the last spring keeps the bar in motion, so the new spring starts
        with its speed. */
     const start = () => {
-      controls.current = animate(ownPosition, -activeIndex, CLICK_SPRING);
+      controls.current = animate(position, -activeIndex, SPRING);
     };
     frame.update(start);
     return () => cancelFrame(start);
-  }, [position, ownPosition, activeIndex, reducedMotion]);
+  }, [position, activeIndex, reducedMotion]);
 
   const measure = useCallback(() => {
     const container = containerRef.current;
@@ -142,10 +143,8 @@ const NavUnderline = ({
     return () => observer.disconnect();
   }, [measure, containerRef, itemEls]);
 
-  /* During a swipe the bar goes between the two items in the same ratio as
-     the strip goes between the two panels. Past an edge, the bar stays on
-     the edge item. */
-  const clip = useTransform(position ?? ownPosition, (p) => {
+  // Between two items, the bar shows part of the way from one to the other.
+  const clip = useTransform(position, (p) => {
     if (!edges) return 'inset(0 100% 0 0)';
     const at = Math.min(Math.max(-p, 0), edges.length - 1);
     const from = edges[Math.floor(at)];
@@ -272,35 +271,26 @@ const Socials = ({ compact = false }: { compact?: boolean }) => {
   );
 };
 
-const TAB_MAP: Record<string, TabName> = {
-  about: 'about',
-  projects: 'projects',
-  resume: 'resume',
-};
-
 type NavItems = {
-  text: string;
-  href?: string;
+  id: SectionId;
   isActive: boolean;
 }[];
 
 const NavMenu = ({
   items,
   className,
-  onTabClick,
-  position,
+  onSectionClick,
 }: {
   items: NavItems;
   className?: string;
-  onTabClick?: (tab: TabName) => void;
-  position?: MotionValue<number>;
+  onSectionClick?: (id: SectionId) => void;
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const itemRefs = useRef<Record<string, HTMLElement | null>>({});
   const [, forceUpdate] = useState(0);
 
   const activeIndex = items.findIndex((i) => i.isActive);
-  const itemEls = items.map((item) => itemRefs.current[item.text] ?? null);
+  const itemEls = items.map((item) => itemRefs.current[item.id] ?? null);
 
   // Force re-render after refs are set on first mount
   useEffect(() => {
@@ -311,20 +301,20 @@ const NavMenu = ({
     <div ref={containerRef} className={`relative flex ${className ?? ''}`}>
       {items.map((item) => (
         <NavItem
-          key={item.text}
-          text={item.text}
-          href={item.href}
+          key={item.id}
+          text={item.id}
+          href={`/#${item.id}`}
           isActive={item.isActive}
           onRef={(el) => {
-            itemRefs.current[item.text] = el;
+            itemRefs.current[item.id] = el;
           }}
           onClick={
-            onTabClick && TAB_MAP[item.text]
+            onSectionClick
               ? (e) => {
                   // A modified click opens a new browser tab with the plain link.
                   if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
                   e.preventDefault();
-                  onTabClick(TAB_MAP[item.text]);
+                  onSectionClick(item.id);
                 }
               : undefined
           }
@@ -335,7 +325,6 @@ const NavMenu = ({
           containerRef={containerRef}
           itemEls={itemEls}
           activeIndex={activeIndex}
-          position={position}
         />
       )}
     </div>
@@ -343,33 +332,34 @@ const NavMenu = ({
 };
 
 const Nav = () => {
-  const pathname = usePathname();
-  const { activeTab, setActiveTab, isTabRoute, position } = useMobileTab();
+  const navRef = useRef<HTMLElement>(null);
+  const { activeSection, scrollToSection } = useActiveSection();
 
-  // The tab state changes before the URL, so the underline moves at once.
-  const items: NavItems = [
-    {
-      text: 'about',
-      href: '/',
-      isActive: isTabRoute ? activeTab === 'about' : pathname === '/',
-    },
-    {
-      text: 'projects',
-      isActive: isTabRoute
-        ? activeTab === 'projects'
-        : pathname.startsWith('/projects'),
-    },
-    {
-      text: 'resume',
-      isActive: isTabRoute
-        ? activeTab === 'resume'
-        : pathname.startsWith('/resume'),
-    },
-  ];
-  const onTabClick = isTabRoute ? setActiveTab : undefined;
+  /* The nav is sticky, so a section that the page scrolls to must stop below
+     it. `scroll-mt-nav` reads this height. */
+  useEffect(() => {
+    const nav = navRef.current;
+    if (!nav) return;
+    const update = () =>
+      document.documentElement.style.setProperty(
+        '--nav-height',
+        `${nav.offsetHeight}px`,
+      );
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(nav);
+    return () => observer.disconnect();
+  }, []);
+
+  const items: NavItems = SECTIONS.map((id) => ({
+    id,
+    isActive: activeSection === id,
+  }));
+  // Off the home page, a link opens the home page at the section.
+  const onSectionClick = scrollToSection ?? undefined;
 
   return (
-    <nav className="enter w-full flex flex-col text-primary">
+    <nav ref={navRef} className="enter w-full flex flex-col text-primary">
       <div className="flex justify-between items-center py-4 md:items-end md:px-0 md:pt-11">
         <Logo />
 
@@ -383,7 +373,7 @@ const Nav = () => {
           <NavMenu
             items={items}
             className="items-end gap-8"
-            onTabClick={onTabClick}
+            onSectionClick={onSectionClick}
           />
           <Socials />
         </div>
@@ -395,9 +385,7 @@ const Nav = () => {
           <NavMenu
             items={items}
             className="items-center justify-between w-full"
-            onTabClick={onTabClick}
-            // Only the mobile layout swipes, so only its bar follows the strip.
-            position={isTabRoute ? position : undefined}
+            onSectionClick={onSectionClick}
           />
         </div>
       </div>
